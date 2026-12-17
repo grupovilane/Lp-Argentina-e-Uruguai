@@ -3,6 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+/* Google Tag Manager. Preencha o ID do contêiner (GTM-XXXXXXX). Vazio, o GTM não é carregado.
+   Os eventos de lead da página entram na dataLayer de qualquer forma (função track, no fim do arquivo). */
+window.GTM_ID = "GTM-M5TN559F";
+window.dataLayer = window.dataLayer || [];
+if (window.GTM_ID) {
+  (function (w, d, s, l, i) {
+    w[l] = w[l] || [];
+    w[l].push({"gtm.start": new Date().getTime(), event: "gtm.js"});
+    var f = d.getElementsByTagName(s)[0], j = d.createElement(s), dl = l != "dataLayer" ? "&l=" + l : "";
+    j.async = true;
+    j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
+    f.parentNode.insertBefore(j, f);
+  })(window, document, "script", "dataLayer", window.GTM_ID);
+}
+</script>
 <title>Argentina e Uruguai | 05 a 14 de fevereiro de 2027 | GS Infinity Travel</title>
 <meta name="description" content="Conheça a sugestão de roteiro da GS Infinity Travel para 10 dias em Buenos Aires, Colonia del Sacramento, Montevidéu e Punta del Este, de 05 a 14/02/2027.">
 <meta name="theme-color" content="#0B1F4B">
@@ -567,6 +583,7 @@ html:has(.modal[open]){overflow:hidden}
 </style>
 </head>
 <body>
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-M5TN559F" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <a href="#roteiro" class="skip">Pular para o roteiro</a>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
   <symbol id="aviao" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1.3a1.7 1.7 0 0 1 1.7 1.7v5.5l7.7 5v2.6l-7.7-2.4v5l2.3 1.5v2.2L12 21l-4 1.4v-2.2l2.3-1.5v-5l-7.7 2.4v-2.6l7.7-5V3A1.7 1.7 0 0 1 12 1.3Z"/></symbol>
@@ -1216,6 +1233,40 @@ const CNPJ = "63.558.945/0001-43";
 const FEED_INSTAGRAM = "https://feeds.behold.so/vp1ZUgvnzZhFd5qSzXln";
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
+/* Rastreamento de leads. Cada evento entra na dataLayer e o Tag Manager decide para onde mandar.
+   Eventos: form_open, form_step, generate_lead (lead_source = formulario_whatsapp, whatsapp_direto ou email),
+   instagram_click, video_start, video_complete. Nenhum dado pessoal vai para a dataLayer. */
+window.dataLayer = window.dataLayer || [];
+function track(event, params) {
+  window.dataLayer.push(Object.assign({event: event}, params || {}));
+}
+function trackLocal(element) {
+  if (element.closest(".float-actions")) return "botao_flutuante";
+  if (element.closest(".ftr")) return "rodape";
+  if (element.closest("#inicio")) return "topo";
+  if (element.closest("#investimento")) return "investimento";
+  if (element.closest("#contato")) return "chamada_final";
+  if (element.closest("#instagram")) return "instagram";
+  if (element.closest("#roteiro")) return "roteiro";
+  if (element.closest("#proposta")) return "formulario";
+  return "outro";
+}
+document.addEventListener("click", event => {
+  const link = event.target.closest("a");
+  if (!link) return;
+  const local = trackLocal(link);
+  if (link.matches("[data-form]") && event.defaultPrevented) {
+    track("form_open", {local: local});
+  } else if (link.matches("[data-whatsapp]")) {
+    // Sem o formulário (botão flutuante, rodapé ou tecla de atalho), o clique já abre o WhatsApp.
+    track("generate_lead", {lead_source: "whatsapp_direto", local: local});
+  } else if (link.href.startsWith("mailto:")) {
+    track("generate_lead", {lead_source: "email", local: local});
+  } else if (link.matches("[data-instagram], .insta__post")) {
+    track("instagram_click", {local: local});
+  }
+});
+
 document.querySelectorAll("[data-whatsapp]").forEach(link => {
   link.href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(MSG);
 });
@@ -1693,6 +1744,7 @@ function showStep() {
   const count = stepIndex + 1;
   const counter = document.querySelector("#fw-count");
   counter.textContent = "Etapa " + count + " de " + visible.length;
+  track("form_step", {step_name: step.dataset.step, step_number: count, step_total: visible.length});
   const progress = document.querySelector("#fw-progress");
   progress.max = visible.length;
   progress.value = count;
@@ -1795,6 +1847,8 @@ form.addEventListener("submit", event => {
   if (step.dataset.step === "resumo") {
     const lines = proposalData().map(([label, value]) => label + ": " + value);
     const message = [MSG, "", ...lines].join("\n");
+    // Lead concluído: a pessoa revisou os dados e abriu o WhatsApp. Só a origem vai para a dataLayer.
+    track("generate_lead", {lead_source: "formulario_whatsapp", local: opener ? trackLocal(opener) : "outro"});
     // A abertura acontece na ação do usuário. A página não transmite a mensagem.
     window.open(whatsAppURL + encodeURIComponent(message), "_blank", "noopener,noreferrer");
     return;
@@ -1868,6 +1922,18 @@ if ("IntersectionObserver" in window) {
   });
 }
 document.querySelector("[data-ano]").textContent = new Date().getFullYear();
+
+/* Vídeo da fundadora: início e fim da reprodução. */
+const speech = document.querySelector(".fala__video");
+if (speech) {
+  let started = false;
+  speech.addEventListener("play", () => {
+    if (started) return;
+    started = true;
+    track("video_start", {video_title: "Fundadora fala sobre a viagem"});
+  });
+  speech.addEventListener("ended", () => track("video_complete", {video_title: "Fundadora fala sobre a viagem"}));
+}
 
 </script>
 </body>
